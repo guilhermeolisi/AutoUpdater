@@ -191,6 +191,8 @@ publish/
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted
 *.pubxml
+# Excecao (E339): o perfil portatil do macOS e versionado, como o do Sindarin.
+!src/AutoUpdaterConsole/Properties/PublishProfiles/macos64.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to
