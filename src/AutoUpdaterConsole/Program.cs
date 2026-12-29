@@ -169,9 +169,9 @@ void WaitForCallerExit(int pid)
 
 void RelaunchHostApp(string folder, string name, int currentOs)
 {
-    // No macOS o apphost não roda (framework-dependent, sem assinatura):
-    // o host é o .dll iniciado via "dotnet"; nos demais SOs é o apphost.
-    string target = currentOs == 2
+    // No macOS o pacote portátil só tem o .dll, iniciado via "dotnet"; o
+    // autocontido, como nos demais SOs, tem o executável.
+    string target = currentOs == 2 && !Services.IsStandaloneOnMacOS(folder, name)
         ? Services.AppDllPath(folder, name)
         : currentOs == 0
             ? Path.Combine(folder, name + ".exe")
@@ -186,7 +186,7 @@ void RelaunchHostApp(string folder, string name, int currentOs)
 
     try
     {
-        ProcessStartInfo psi = Services.BuildAppStartInfo(folder, name, currentOs, null);
+        ProcessStartInfo psi = Services.BuildAppStartInfo(folder, name, currentOs, null, Services.CurrentDotnetPath());
         psi.WorkingDirectory = folder;
         Process.Start(psi);
         UpdaterLog.Info($"Relaunched host app: {target}");

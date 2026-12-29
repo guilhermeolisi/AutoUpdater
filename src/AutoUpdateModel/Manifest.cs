@@ -62,7 +62,14 @@ public static class OsKey
     public const string MacOS = "macos";
 
     public static readonly string[] ValidOs = { Windows, Linux, MacOS };
-    public static readonly string[] ValidArch = { "x86", "x64", "arm64", "arm" };
+    public static readonly string[] ValidArch = { "x86", "x64", "arm64", "arm", "arm64" + StandaloneSuffix };
+
+    /// <summary>
+    /// Sufixo do pacote autocontido do macOS. A chave sem sufixo ("macos-arm64") fica com o pacote portatil, porque e
+    /// a que as instalacoes portateis em Mac com chip Apple procuram: um pacote autocontido ali nao abriria pelo
+    /// "dotnet Sindarin.dll" que elas usam.
+    /// </summary>
+    public const string StandaloneSuffix = "-standalone";
 
     /// <summary>Parte de SO da chave. String vazia se o SO não for suportado.</summary>
     public static string CurrentOs()
@@ -88,7 +95,19 @@ public static class OsKey
     };
 
     /// <summary>Chave composta SO-arquitetura do runtime atual (ex.: "windows-x64").</summary>
-    public static string Current() => Build(CurrentOs(), CurrentArch());
+    public static string Current() => ForProcess(CurrentOs(), CurrentArch(), Environment.ProcessPath);
+
+    /// <summary>
+    /// Chave do pacote de um processo. No macOS, o processo aberto pelo "dotnet" veio do pacote portatil, e o aberto
+    /// pelo proprio executavel veio do autocontido, que so existe para arm64.
+    /// </summary>
+    public static string ForProcess(string os, string arch, string? processPath)
+    {
+        string key = Build(os, arch);
+        bool standalone = os == MacOS && arch == "arm64" && !string.IsNullOrEmpty(processPath)
+                          && Path.GetFileName(processPath) != "dotnet";
+        return standalone ? key + StandaloneSuffix : key;
+    }
 
     public static string Build(string os, string arch) => $"{os}-{arch}";
 

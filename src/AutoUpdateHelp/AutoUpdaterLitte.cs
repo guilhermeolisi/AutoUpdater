@@ -265,9 +265,9 @@ public static class AutoUpdater
 
         string autoUpdaterName = autoUpdateExec[0];
 
-        // No macOS o apphost não roda (framework-dependent, sem assinatura):
-        // valida o .dll; nos demais SOs valida o apphost.
-        if (os == 2)
+        // No macOS o pacote portátil só tem o .dll; o autocontido, como nos
+        // demais SOs, tem o executável.
+        if (os == 2 && !Services.IsStandaloneOnMacOS(folderAutoUpdater, autoUpdaterName))
         {
             if (!File.Exists(Services.AppDllPath(folderAutoUpdater, autoUpdaterName)))
                 return "AutoUpdater assembly not found at: " + folderAutoUpdater;
@@ -299,7 +299,7 @@ public static class AutoUpdater
         if (!relaunchCaller)
             baseArgs += " \"0\"";
 
-        ProcessStartInfo processInfo = Services.BuildAppStartInfo(folderAutoUpdater, autoUpdaterName, os, baseArgs);
+        ProcessStartInfo processInfo = Services.BuildAppStartInfo(folderAutoUpdater, autoUpdaterName, os, baseArgs, Services.CurrentDotnetPath());
         // UseShellExecute=false faz o updater HERDAR o console do chamador, em vez
         // de abrir uma nova janela que fecharia ao terminar. Assim o usuário vê
         // as mensagens do update no mesmo terminal de onde rodou "--update".
@@ -313,6 +313,8 @@ public static class AutoUpdater
 
         try
         {
+            if (os == 2)
+                Services.EnsureExecutable(Path.Combine(folderAutoUpdater, autoUpdaterName));
             Process.Start(processInfo);
             UpdaterLog.Info($"Update: launched AutoUpdaterConsole for {program.GetName().Name} {program.GetName().Version} -> {verOnline}");
         }

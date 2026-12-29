@@ -417,22 +417,24 @@ public static class Services
 
     /// <summary>
     /// Monta o <see cref="ProcessStartInfo"/> para iniciar um app .NET distribuído.
-    /// No macOS (os == 2) o apphost nativo não é executado diretamente: a
-    /// distribuição é framework-dependent e não assinada, então o Gatekeeper
-    /// bloquearia o binário. Nesse caso o app é iniciado via "dotnet &lt;dll&gt;".
+    /// No macOS (os == 2) há dois pacotes: o autocontido traz o executável, que é aberto direto; o portátil só traz
+    /// o .dll, aberto via "dotnet &lt;dll&gt;".
     /// Windows (0) usa o apphost ".exe" e Linux (1) o apphost sem extensão.
     /// </summary>
-    public static ProcessStartInfo BuildAppStartInfo(string folder, string appName, int os, string? arguments)
+    /// <param name="dotnetPath">
+    /// Caminho do dotnet para o pacote portátil do macOS; null usa "dotnet" pelo PATH. Ver <see cref="CurrentDotnetPath"/>.
+    /// </param>
+    public static ProcessStartInfo BuildAppStartInfo(string folder, string appName, int os, string? arguments, string? dotnetPath = null)
     {
         string args = arguments ?? string.Empty;
 
-        if (os == 2)
+        if (os == 2 && !IsStandaloneOnMacOS(folder, appName))
         {
             string dll = AppDllPath(folder, appName);
             string dllArg = "\"" + dll + "\"";
             return new ProcessStartInfo
             {
-                FileName = "dotnet",
+                FileName = dotnetPath ?? "dotnet",
                 Arguments = string.IsNullOrEmpty(args) ? dllArg : dllArg + " " + args,
                 UseShellExecute = false,
             };
@@ -446,8 +448,32 @@ public static class Services
         {
             FileName = exe,
             Arguments = args,
-            UseShellExecute = true,
+            // No macOS o shell abriria o executável pelo "open", noutra janela.
+            UseShellExecute = os != 2,
         };
+    }
+
+    /// <summary>True quando a pasta tem o executável do pacote autocontido do macOS.</summary>
+    public static bool IsStandaloneOnMacOS(string folder, string appName)
+        => File.Exists(Path.Combine(folder, appName));
+
+    /// <summary>
+    /// Caminho do dotnet que executa este processo, ou null quando o processo é um executável próprio. O runtime que a
+    /// extensão do VS Code instala fica em ~/.dotnet, fora do PATH: chamar "dotnet" pelo nome falharia.
+    /// </summary>
+    public static string? CurrentDotnetPath() => DotnetPathOf(Environment.ProcessPath);
+
+    public static string? DotnetPathOf(string? processPath)
+        => Path.GetFileNameWithoutExtension(processPath) == "dotnet" ? processPath : null;
+
+    /// <summary>
+    /// Dá permissão de execução ao arquivo, fora do Windows: um zip criado no Windows não a guarda.
+    /// </summary>
+    public static void EnsureExecutable(string file)
+    {
+        if (OperatingSystem.IsWindows() || !File.Exists(file))
+            return;
+        File.SetUnixFileMode(file, File.GetUnixFileMode(file) | UnixFileMode.UserExecute);
     }
 
     private static string? Permission(string fileExecute)
