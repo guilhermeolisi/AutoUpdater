@@ -313,8 +313,7 @@ public static class AutoUpdater
 
         try
         {
-            if (os == 2)
-                Services.EnsureExecutable(Path.Combine(folderAutoUpdater, autoUpdaterName));
+            Services.EnsureExecutable(Path.Combine(folderAutoUpdater, autoUpdaterName));
             Process.Start(processInfo);
             UpdaterLog.Info($"Update: launched AutoUpdaterConsole for {program.GetName().Name} {program.GetName().Version} -> {verOnline}");
         }

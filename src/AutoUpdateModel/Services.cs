@@ -186,9 +186,12 @@ public static class Services
             MoveStagingIntoFolder(staging, folder, newFiles, newDirs);
             Console.WriteLine("done");
 
-            if (os != 0)
+            // O pacote portátil do macOS só traz o .dll, e o do próprio updater tem executável com outro nome que o do
+            // zip (quem o libera é o AutoUpdaterHelp, ao iniciá-lo): sem o arquivo, não há permissão a dar.
+            string executable = Path.Combine(folder, Path.GetFileNameWithoutExtension(zipPath));
+            if (os != 0 && File.Exists(executable))
             {
-                string? chmodError = Permission(Path.Combine(folder, Path.GetFileNameWithoutExtension(zipPath)));
+                string? chmodError = Permission(executable);
                 if (!string.IsNullOrWhiteSpace(chmodError))
                 {
                     // Don't roll back: files are correctly in place. A failed chmod is recoverable
@@ -404,8 +407,8 @@ public static class Services
     public static int CheckOS()
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return 0;
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))   return 1;
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))     return 2;
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return 1;
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return 2;
         return -1;
     }
 

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using AutoUpdaterModel;
 using Xunit;
 
@@ -59,6 +60,41 @@ public class MacOsPackageTests : IDisposable
     [InlineData(null, null)]
     public void DotnetPathOf_returns_only_a_dotnet_host(string? process, string? expected)
         => Assert.Equal(expected, Services.DotnetPathOf(process));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplaceFiles_grants_permission_only_when_the_package_has_the_executable(bool standalone)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        string install = Directory.CreateDirectory(Path.Combine(folder, "install")).FullName;
+        string repository = Directory.CreateDirectory(Path.Combine(folder, "repository")).FullName;
+        string content = Directory.CreateDirectory(Path.Combine(folder, "content")).FullName;
+        File.WriteAllText(Path.Combine(content, "Sindarin.dll"), "");
+        if (standalone)
+            File.WriteAllText(Path.Combine(content, "Sindarin"), "");
+        ZipFile.CreateFromDirectory(content, Path.Combine(repository, "Sindarin.zip"));
+
+        TextWriter console = Console.Out;
+        using var output = new StringWriter();
+        string? error;
+        try
+        {
+            Console.SetOut(output);
+            error = Services.ReplaceFiles(install, repository, 2, folderToPreserve: null);
+        }
+        finally
+        {
+            Console.SetOut(console);
+        }
+
+        Assert.Null(error);
+        Assert.DoesNotContain("WARNING", output.ToString());
+        Assert.Contains("Update is complete", output.ToString());
+        if (standalone)
+            Assert.True(File.GetUnixFileMode(Path.Combine(install, "Sindarin")).HasFlag(UnixFileMode.UserExecute));
+    }
 
     [Fact]
     public void EnsureExecutable_adds_the_execute_permission()
